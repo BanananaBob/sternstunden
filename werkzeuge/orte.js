@@ -1,0 +1,11 @@
+const M=require('module'),o=M._resolveFilename,D=process.argv[2];M._resolveFilename=(r,...a)=>r==='pbf'?D+'/nm/node_modules/pbf/index.js':o(r,...a);
+const c=require(D+'/x_all-the-cities/package/index.js'),fs=require('fs');
+const ST={'01':'Baden-Württemberg','02':'Bayern','03':'Bremen','04':'Hamburg','05':'Hessen','06':'Niedersachsen','07':'Nordrhein-Westfalen','08':'Rheinland-Pfalz','09':'Saarland','10':'Schleswig-Holstein','11':'Brandenburg','12':'Mecklenburg-Vorpommern','13':'Sachsen','14':'Sachsen-Anhalt','15':'Thüringen','16':'Berlin'};
+const EU='FR ES IT NL BE DK SE NO FI PL CZ HR GR PT GB IE TR HU SI SK RO BG EE LV LT IS'.split(' '),N=new Intl.DisplayNames(['de'],{type:'region'});
+const FIX={Munich:'München',Zulpich:'Zülpich',Cologne:'Köln',Vienna:'Wien',Geneva:'Genf','Genève':'Genf',Rome:'Rom',Milan:'Mailand',Turin:'Turin',Naples:'Neapel',Venice:'Venedig',Florence:'Florenz',Prague:'Prag',Warsaw:'Warschau',Copenhagen:'Kopenhagen',Lisbon:'Lissabon',Brussels:'Brüssel',Athens:'Athen',Bucharest:'Bukarest','The Hague':'Den Haag',Strasbourg:'Straßburg',Nice:'Nizza',Moscow:'Moskau',Beijing:'Peking',Tokyo:'Tokio',Cairo:'Kairo','Cape Town':'Kapstadt','Mexico City':'Mexiko-Stadt',Singapore:'Singapur','New York City':'New York',Seville:'Sevilla',Gothenburg:'Göteborg',Zagreb:'Zagreb'};
+const keep=c.filter(x=>x.country==='DE'?x.population>=1000:['AT','CH','LI','LU'].includes(x.country)?x.population>=1500:EU.includes(x.country)?x.population>=40000:x.population>=250000);
+keep.sort((a,b)=>b.population-a.population);const seen=new Set(),out=[];
+for(const x of keep){const [lo,la]=x.loc.coordinates,n=FIX[x.name]||x.name,r=x.country==='DE'?ST[x.adminCode]||'':N.of(x.country);const k=n+'|'+r+'|'+la.toFixed(1)+'|'+lo.toFixed(1);if(seen.has(k)||/[;|]/.test(n))continue;seen.add(k);out.push([n,r,la.toFixed(2),lo.toFixed(2)])}
+const regs=[...new Set(out.map(x=>x[1]))];
+fs.writeFileSync(process.argv[3],'/* Orte: GeoNames (geonames.org), CC BY 4.0, über das Paket all-the-cities. Nach Einwohnerzahl sortiert. Erzeugt von werkzeuge/orte.js */\nwindow.ORTE={r:'+JSON.stringify(regs)+',t:'+JSON.stringify(out.map(x=>[x[0],regs.indexOf(x[1]),+x[2],+x[3]].join('|')).join(';'))+'};\n');
+console.log(out.length,fs.statSync(process.argv[3]).size,out.slice(0,6));

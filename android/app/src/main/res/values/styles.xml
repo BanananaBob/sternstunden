@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nacht">#04141B</color>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/nacht</item>
+        <item name="android:colorPrimary">@color/nacht</item>
+        <item name="android:colorAccent">#FFB89A</item>
+        <item name="android:statusBarColor">@color/nacht</item>
+        <item name="android:navigationBarColor">#0C2C36</item>
+    </style>
+</resources>

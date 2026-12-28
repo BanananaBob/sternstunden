@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+
+// Schmale Hülle um die Web-App: Die Dateien aus ../../dist (werkzeuge/bauen.sh) liegen in der APK.
+def key = System.getenv('KEYSTORE_FILE')
+android {
+    namespace 'io.github.banananabob.sternstunden'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'io.github.banananabob.sternstunden'
+        minSdk 24
+        targetSdk 35
+        versionCode((System.getenv('VERSION_CODE') ?: '1') as Integer)
+        versionName System.getenv('VERSION_NAME') ?: '2.0'
+        resourceConfigurations += ['de']
+    }
+    sourceSets { main { assets.srcDirs = ["$rootDir/../dist"] } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        if (key) fest { storeFile file(key); storePassword System.getenv('KEYSTORE_PASS'); keyAlias System.getenv('KEY_ALIAS') ?: 'sternstunden'; keyPassword System.getenv('KEYSTORE_PASS') }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig key ? signingConfigs.fest : signingConfigs.debug } }
+    lint { checkReleaseBuilds false }
+}

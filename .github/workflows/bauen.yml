@@ -1,0 +1,73 @@
+name: Bauen und veröffentlichen
+
+# Bei jedem Push auf main:
+#   1. Web-App (iPhone, Browser) in den Branch gh-pages  -> GitHub Pages
+#   2. Android-App als Release, sobald der Schlüssel hinterlegt ist (README, „Einmalig einrichten“)
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bauen
+  cancel-in-progress: false
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Skripte prüfen
+        run: for f in web/*.js; do node --check "$f"; done
+      - name: Zusammenstellen
+        run: werkzeuge/bauen.sh "$CODE"
+      - name: Nach gh-pages
+        run: |
+          cd dist
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Web-App $CODE"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+
+  apk:
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Schlüssel vorhanden?
+        id: key
+        run: |
+          echo "CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_B64" ]; then echo "da=ja" >> "$GITHUB_OUTPUT"; else
+            echo "::notice::Keine APK gebaut: Die Secrets KEYSTORE_B64 und KEYSTORE_PASS fehlen (siehe README)."; fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.da
+      - uses: actions/setup-java@v4
+        if: steps.key.outputs.da
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.key.outputs.da
+        with: { gradle-version: '8.14.3' }
+      - name: APK bauen und Unterschrift prüfen
+        if: steps.key.outputs.da
+        run: |
+          werkzeuge/bauen.sh "$CODE"
+          base64 -d <<< "$KEYSTORE_B64" > "$RUNNER_TEMP/sternstunden.jks"
+          cd android
+          KEYSTORE_FILE="$RUNNER_TEMP/sternstunden.jks" VERSION_CODE="$CODE" VERSION_NAME="2.$CODE" gradle -q assembleRelease
+          rm "$RUNNER_TEMP/sternstunden.jks"
+          cp app/build/outputs/apk/release/app-release.apk ../Sternstunden.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs ../Sternstunden.apk | tee /dev/stderr | grep -qi "$(cat unterschrift.txt)"
+      - name: Release
+        if: steps.key.outputs.da
+        run: gh release create "v$CODE" Sternstunden.apk --title "Sternstunden 2.$CODE" --notes "APK herunterladen, öffnen, installieren. Deine Momente bleiben bei Updates erhalten."
