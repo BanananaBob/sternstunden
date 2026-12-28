@@ -1,6 +1,7 @@
 // Ablauf im Browser: Ort, Moment mit Foto, Teilen zwischen zwei Handys, Mitleuchten, Löschen, offline, Weiser.
 // Aufruf: node test/app.test.js [Ordner für Bilder]
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), supa = require('./supa');
+const PHOTON = (r) => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ features: [{ geometry: { coordinates: [9.93228, 51.53397] }, properties: { name: 'Altes Rathaus', street: 'Markt', housenumber: '9', postcode: '37073', city: 'Göttingen', state: 'Niedersachsen', countrycode: 'DE', country: 'Deutschland' } }, { geometry: { coordinates: [9.9, 51.5] }, properties: { street: 'Markt', housenumber: '1', name: '', postcode: '37073', city: 'Göttingen', countrycode: 'DE' } }] }) });
 const ROOT = path.join(__dirname, '../web'), OUT = process.argv[2], MIME = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.png': 'image/png', '.json': 'application/json' };
 let bad = 0; const ok = (b, t) => { console.log((b ? 'ok    ' : 'FEHLT ') + t); if (!b) bad++; };
 (async () => {
@@ -9,9 +10,9 @@ let bad = 0; const ok = (b, t) => { console.log((b ? 'ok    ' : 'FEHLT ') + t); 
   const phone = async (name, extra = {}) => {
     const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', ...extra }), p = await c.newPage(); p.setDefaultTimeout(6000);
     await c.route(supa.HOST, supa.route);
-    await c.route('https://photon.komoot.io/**', (r) => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ features: [{ geometry: { coordinates: [9.93228, 51.53397] }, properties: { name: 'Altes Rathaus', street: 'Markt', housenumber: '9', postcode: '37073', city: 'Göttingen', state: 'Niedersachsen', countrycode: 'DE', country: 'Deutschland' } }, { geometry: { coordinates: [9.9, 51.5] }, properties: { street: 'Markt', housenumber: '1', name: '', postcode: '37073', city: 'Göttingen', countrycode: 'DE' } }] }) }));
+    await c.route('https://photon.komoot.io/**', PHOTON);
     await c.route('https://api.open-meteo.com/**', (r) => { const t0 = Math.floor(Date.now() / 864e5) * 86400, time = [...Array(72)].map((_, i) => t0 + i * 3600); r.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ hourly: { time, cloud_cover: time.map((_, i) => (i % 24 >= 19 && i % 24 <= 21 ? 10 : 90)) } }) }); });
-    p.on('pageerror', (e) => errs.push(name + ': ' + e.message)); p.on('console', (m) => m.type() === 'error' && !/ERR_FAILED|status of 40[01]/.test(m.text()) && errs.push(name + ': ' + m.text()));
+    p.on('pageerror', (e) => errs.push(name + ': ' + e.message)); p.on('console', (m) => m.type() === 'error' && !/ERR_FAILED|status of (40[01]|503)/.test(m.text()) && errs.push(name + ': ' + m.text()));
     await p.goto('http://localhost:8124/'); await p.waitForTimeout(700); p.pic = (n) => OUT && p.screenshot({ path: path.join(OUT, n + '.png') }); return p;
   };
   const tab = (p, t) => p.click('#t-' + t), txt = (p, s) => p.innerText(s), until = (p, f, a) => p.waitForFunction(f, a, { timeout: 9000 }).then(() => true, () => false);
@@ -21,6 +22,8 @@ let bad = 0; const ok = (b, t) => { console.log((b ? 'ok    ' : 'FEHLT ') + t); 
   // Ort
   await tab(anna, 'himmel'); await anna.fill('#ort', 'gottingen'); ok(await until(anna, () => /Göttingen/.test(document.querySelector('#ortl').innerText)), 'Ortssuche findet Göttingen auch ohne Umlaut');
   ok(await until(anna, () => /Altes Rathaus/.test(document.querySelector('#ortl').innerText)), 'Adressen erscheinen dazu'); await anna.locator('#ort').scrollIntoViewIfNeeded(); await anna.pic('02-ort');
+  await anna.context().route('https://photon.komoot.io/**', (r) => r.fulfill({ status: 503, body: '' })); await anna.fill('#ort', 'gottingen'); ok(await until(anna, () => /Göttingen[^]*antwortet gerade nicht/.test(document.querySelector('#ortl').innerText)), 'Ausfall der Adresssuche wird gesagt, Orte bleiben');
+  await anna.context().unroute('https://photon.komoot.io/**'); await anna.context().route('https://photon.komoot.io/**', PHOTON); await anna.fill('#ort', 'gottingen '); await until(anna, () => /Altes Rathaus/.test(document.querySelector('#ortl').innerText));
   await anna.click('#ortl button:has-text("Altes Rathaus")'); await anna.waitForTimeout(200); ok(/51,5340° N, 9,9323° O/.test(await txt(anna, '#coord')), 'Adresse genau übernommen: ' + await txt(anna, '#coord'));
   for (const [q, w] of [['51.4934, 0.0098', '51,4934° N, 0,0098° O'], ['51,5 9,9', '51,5000° N, 9,9000° O'], ['33°51\'31"S 151°12\'50"E', '33,8586° S, 151,2139° O']]) { await anna.fill('#ort', q); await anna.waitForTimeout(150); await anna.press('#ort', 'Enter'); await anna.waitForTimeout(500); ok(await txt(anna, '#coord') === w, 'Koordinaten ' + q + ' → ' + await txt(anna, '#coord') + ' ' + await txt(anna, '#placeb')); }
   await anna.click('#gps'); await anna.waitForTimeout(900); ok(/51,5412° N/.test(await txt(anna, '#coord')) && /Göttingen/.test(await txt(anna, '#placeb')), 'GPS: ' + await txt(anna, '#placeb') + ' ' + await txt(anna, '#coord'));

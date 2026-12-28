@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: echo "CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - run: echo "CODE=$((110 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Skripte prüfen
         run: for f in web/*.js; do node --check "$f"; done
       - name: Zusammenstellen
@@ -47,7 +47,7 @@ jobs:
       - name: Schlüssel vorhanden?
         id: key
         run: |
-          echo "CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "CODE=$((110 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
           if [ -n "$KEYSTORE_B64" ]; then echo "da=ja" >> "$GITHUB_OUTPUT"; else
             echo "::notice::Keine APK gebaut: Die Secrets KEYSTORE_B64 und KEYSTORE_PASS fehlen (siehe README)."; fi
       - uses: actions/checkout@v4

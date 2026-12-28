@@ -599,7 +599,7 @@ async function setSpot(l,how){
 let hits=[],ask=0,askT;
 function showHits(l){hits=l;$('ortl').innerHTML=l.map((x,i)=>`<li><button data-i="${i}"><i class="dot" style="--c:${x.net?'#ffb89a':'#a9c4c4'}"></i><b>${esc(x.n)}</b>${x.g?`<span>${esc(x.g)}</span>`:''}</button></li>`).join('')}
 async function photon(q){
-  const l=spot(),r=await fetch('https://photon.komoot.io/api/?limit=6&lang=de&q='+encodeURIComponent(q)+(opt.loc?`&lat=${l.lat.toFixed(1)}&lon=${l.lon.toFixed(1)}`:''));if(!r.ok)return[];const seen=new Set();
+  const l=spot(),stopp=new AbortController(),uhr=setTimeout(()=>stopp.abort(),8000),r=await fetch('https://photon.komoot.io/api/?limit=6&lang=de&q='+encodeURIComponent(q)+(opt.loc?`&lat=${l.lat.toFixed(1)}&lon=${l.lon.toFixed(1)}`:''),{signal:stopp.signal});clearTimeout(uhr);if(!r.ok)throw r.status;const seen=new Set();
   return((await r.json()).features||[]).map(({properties:p,geometry:g})=>{const st=[p.street||(p.housenumber?p.name:''),p.housenumber].filter(Boolean).join(' '),town=[p.postcode,p.city||p.county].filter(Boolean).join(' '),n=p.name&&p.name!==p.street?p.name:st||town,rest=[...new Set([n===st?'':st,town===n?'':town,p.state,p.countrycode==='DE'?'':p.country])].filter(x=>x&&x!==n).join(', ');return{n,g:rest,lon:+g.coordinates[0],lat:+g.coordinates[1],net:true}}).filter(x=>x.n&&isFinite(x.lat)&&isFinite(x.lon)&&!seen.has(x.n+x.g)&&seen.add(x.n+x.g));
 }
 $('ort').onfocus=()=>{loadTowns().catch(()=>{});setTimeout(()=>$('ort').previousElementSibling.scrollIntoView({block:'start',behavior:calm?'auto':'smooth'}),innerWidth<760?250:0)};
@@ -609,7 +609,7 @@ $('ort').oninput=async()=>{
   const w=fold(q).split(' ').filter(Boolean),t=await loadTowns().catch(()=>[]);if(my!==ask||!w.length)return;
   const word=(h,x)=>(' '+h).includes(' '+x),l=t.filter(x=>word(x.f,w[0])&&w.every(y=>word(x.h,y))),near=[...l.filter(x=>x.f===w.join(' ')),...l.filter(x=>x.f!==w.join(' ')&&x.f.startsWith(w[0])),...l.filter(x=>!x.f.startsWith(w[0]))].slice(0,6);
   showHits(near);
-  if(NET&&q.length>2)askT=setTimeout(async()=>{const a=await photon(q).catch(()=>null);if(my!==ask)return;if(!a){if(!near.length)$('ortl').innerHTML='<li class="soft" style="padding:12px 0">Keinen Ort gefunden. Für Straßen und Hausnummern braucht die Suche Internet.</li>';return}
+  if(NET&&q.length>2)askT=setTimeout(async()=>{const a=await photon(q).catch(()=>null);if(my!==ask)return;if(!a){$('ortl').insertAdjacentHTML('beforeend','<li class="soft" style="padding:12px 0">'+(navigator.onLine===false?'Für Straßen und Hausnummern braucht die Suche Internet.':'Die Adresssuche antwortet gerade nicht.')+' Dein GPS-Standort und Koordinaten wie 51.5340, 9.9350 gehen immer.</li>');return}
     const keep=near.filter(x=>!a.some(y=>fold(y.n)===x.f&&Math.hypot(y.lat-x.lat,y.lon-x.lon)<.1));const all=/\d/.test(q)||!near.length?[...a,...keep]:[...keep.slice(0,3),...a];showHits(all.slice(0,8));if(!all.length)$('ortl').innerHTML='<li class="soft" style="padding:12px 0">Keinen Ort gefunden.</li>'},380);
   else if(!near.length)$('ortl').innerHTML='<li class="soft" style="padding:12px 0">Keinen Ort gefunden. Du kannst auch Koordinaten eingeben, zum Beispiel 51.5340, 9.9350.</li>';
 };
