@@ -581,7 +581,7 @@ $('date').onchange=()=>{const v=$('date').value;if(!v)return;const[y,m,d]=v.spli
 /* Ort: Suche in der mitgelieferten Liste, Adressen über Photon (OpenStreetMap), Koordinaten oder GPS */
 const fold=t=>String(t).toLowerCase().replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/([aou])e/g,'$1').replace(/[^a-z0-9]+/g,' ').trim();
 let towns=null;
-function loadTowns(){return towns=towns||new Promise((ok,no)=>{const e=document.createElement('script');e.src='orte.js';e.onload=()=>ok(ORTE.t.split(';').map(x=>{const[n,g,la,lo]=x.split('|');return{n,g:ORTE.r[g]||'',lat:+la,lon:+lo,f:fold(n),h:fold(n+' '+(ORTE.r[g]||''))}}));e.onerror=()=>{towns=null;no()};document.head.append(e)})}
+function loadTowns(){return towns=towns||new Promise((ok,no)=>{const fertig=()=>ok(ORTE.t.split(';').map(x=>{const[n,g,la,lo]=x.split('|');return{n,g:ORTE.r[g]||'',lat:+la,lon:+lo,f:fold(n),h:fold(n+' '+(ORTE.r[g]||''))}}));if(window.ORTE)return fertig();const e=document.createElement('script');e.src='orte.js';e.onload=fertig;e.onerror=()=>{towns=null;no()};document.head.append(e)})}
 function coords(t){
   let m=/^\s*\(?\s*(-?\d{1,2}(?:\.\d+)?)\s*°?\s*[,;]\s*(-?\d{1,3}(?:\.\d+)?)\s*°?\s*\)?\s*$/.exec(t)||/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/.exec(t)||/^\s*(-?\d{1,2}\.\d+)\s+(-?\d{1,3}\.\d+)\s*$/.exec(t),a,b;
   if(m){a=+m[1];b=+m[2]}

@@ -6,3 +6,5 @@ android/local.properties
 *.jks
 *.keystore
 *.apk
+
+/Sternstunden.html

@@ -35,7 +35,7 @@ Momente mit demselben Thema wachsen zu eigenen Sternbildern zusammen, und mit de
 | `android/` | schmale Hülle um `web/` mit Sensor, Mitteilung und Teilen-Menü |
 | `supabase/` | Tabellen und Funktionen fürs Teilen |
 | `test/` | `app.test.js` (zwei Handys im Browser), `sql_test.sql` (Rechte) |
-| `werkzeuge/` | `bauen.sh` stellt `dist/` zusammen; Skripte für Ortsliste, Kompasskorrektur und Symbol |
+| `werkzeuge/` | `bauen.sh` stellt `dist/` zusammen, `offline.py` baut eine einzelne Datei; Skripte für Ortsliste, Kompasskorrektur und Symbol |
 
 Tests lokal: Postgres-Datenbank mit den SQL-Skripten von Einkaufsliste, Familio und Sternstunden anlegen, dann
 `psql … -f test/sql_test.sql` und `node test/app.test.js`.
