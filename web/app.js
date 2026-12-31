@@ -332,7 +332,9 @@ function audUI(){
 }
 $('whoc').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=b.dataset.g;if(!g)aud.clear();else if(!aud.delete(g))aud.add(g);audUI()};
 const names=ids=>{const l=ids.map(g=>K.st.circles.find(c=>c.id===g)?.name).filter(Boolean).map(n=>'„'+n+'“');return l.length>1?l.slice(0,-1).join(', ')+' und '+l[l.length-1]:l[0]||''};
-function blank(){$('text').value='';$('day').value='';$('dayd').open=false;editing=null;shot=undefined;aud.clear();audUI();photoUI();$('save').textContent='Diesem Stern widmen'}
+function blank(){$('text').value='';$('day').value='';$('dayd').open=false;editing=null;shot=undefined;aud.clear();audUI();photoUI();$('save').textContent='Diesem Stern widmen';$('ask').textContent='Was war heute schön?';$('nudge').hidden=false;$('editrow').hidden=true}
+$('ecancel').onclick=()=>{const id=editing;blank();draft();saveUI();openCard(id)};
+$('edel').onclick=()=>{const id=editing;blank();draft();saveUI();openCard(id);delMoment(id)};
 $('save').onclick=async()=>{
   const text=$('text').value.trim();if(!text||!sel||$('save').disabled)return;
   if(demo)leaveDemo();
@@ -402,6 +404,28 @@ function cardSocial(m){
   const on=K.shares(m.id),l=K.lights(on.map(g=>K.rid(m.id,g)));
   el.innerHTML=`<h3>Wer darf es sehen?</h3><div class="chips" role="group" aria-label="Sichtbar für"><button role="checkbox" data-g="" aria-checked="${!on.length}" style="--c:#edf4ef">Nur ich</button>${c.map(x=>`<button role="checkbox" data-g="${esc(x.id)}" aria-checked="${on.includes(x.id)}" style="--c:#ffb89a">${esc(x.name)}</button>`).join('')}</div>${l.length?`<p class="glow">${esc(glowText(l))}</p>`:''}`;
 }
+/* Eigene Momente ändern und löschen, von der Karte und aus den Listen.
+   Ein eigener geteilter Moment, der auf diesem Gerät fehlt, wird dafür erst wieder hierher geholt. */
+const canEdit=m=>!demo&&(!m.by||!!m.rec?.mine);
+const tools=m=>canEdit(m)?`<button class="ic" data-a="edit" data-id="${esc(m.id)}" aria-label="Bearbeiten: ${esc(m.text)}"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 17l1-4L13.5 3.5l3 3L7 16zM11.5 5.5l3 3"/></svg></button><button class="ic" data-a="del" data-id="${esc(m.id)}" aria-label="Löschen: ${esc(m.text)}"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.5h13M8 5.5V3h4v2.5M5 5.5l.8 11.5h8.4L15 5.5M8.3 8.8v5M11.7 8.8v5"/></svg></button>`:'';
+async function adopt(m){
+  if(!m.by)return m;const id=m.id.slice(0,-9),n={id,text:m.text,theme:m.theme,star:taken.has(m.star)?(suggest(m.theme)||{id:m.star}).id:m.star,day:m.day,at:m.at||Date.now()};
+  if(m.rec.img){const d=await K.image(m.rec);if(!d){say('Das Foto lässt sich gerade nicht laden. Bitte versuche es mit Verbindung noch einmal.');return null}await Foto.put(id,d);n.img=m.rec.img}
+  put(n);return n;
+}
+async function editMoment(id){
+  let m=lookup(id);if(!m||!canEdit(m))return;m=await adopt(m).catch(()=>null);if(!m)return;
+  editing=m.id;shot=undefined;aud=new Set(CL?[]:K.shares(m.id));theme=m.theme;$('text').value=m.text;$('day').value=m.day;$('dayd').open=true;
+  $('ask').textContent='Moment ändern';$('nudge').hidden=true;$('save').textContent='Änderung speichern';$('editrow').hidden=false;
+  go('heute');choose(BYID.get(m.star));themeUI();audUI();photoUI();saveUI();
+}
+async function delMoment(id,back=openCard){
+  const m=lookup(id);if(!m||!canEdit(m))return;if(m.by&&m.rec.img)await K.image(m.rec).catch(()=>null);const own=m.by?id.slice(0,-9):id,sh=CL?[]:K.shares(own),recs=m.by?Object.values(K.st.recs).filter(r=>sh.some(g=>r.id===K.rid(own,g))):[];
+  const card=!!open;if(m.by)K.share({id:own},[]);else drop(id);
+  if(card)go(tab==='heute'?'sterne':tab);
+  say('Moment gelöscht.','Rückgängig',()=>{if(m.by)K.restore(recs);else{put(m);if(sh.length)K.share(m,sh)}back(id)});
+}
+const listClick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a,id=b.dataset.id;if(a==='edit')editMoment(id);else if(a==='del')delMoment(id,()=>{});else openCard(id)};
 function openCard(id,quiet){
   const m=lookup(id);if(!m)return;open=id;if(borrowed){borrowed=false;goLive()}const s=BYID.get(m.star);
   for(const k of TABS)$('s-'+k).hidden=true;
@@ -411,7 +435,7 @@ function openCard(id,quiet){
   <div id="soc"></div>
   <p style="margin-top:14px">${esc(tonight(s))}</p>${light(s)?`<p class="soft">${esc(light(s))}</p>`:''}
   ${!CL&&Weiser.able()?'<button class="alt wide" data-a="find">Am Himmel finden</button>':''}
-  <div class="row"><button class="alt" data-a="back">${tab==='kreis'?'Zurück zum Kreis':'Alle Sterne'}</button>${demo||m.by?'':'<button class="alt" data-a="edit">Bearbeiten</button><button class="alt" data-a="del">Löschen</button>'}</div>${m.by?'':dl||!CL?'<button class="alt wide" data-a="gift" style="margin-top:10px">Als Karte verschenken</button>':''}`;
+  <div class="row"><button class="alt" data-a="back">${tab==='kreis'?'Zurück zum Kreis':'Alle Sterne'}</button>${!canEdit(m)?'':'<button class="alt" data-a="edit">Bearbeiten</button><button class="alt" data-a="del">Löschen</button>'}</div>${m.by?'':dl||!CL?'<button class="alt wide" data-a="gift" style="margin-top:10px">Als Karte verschenken</button>':''}`;
   cardSocial(m);
   if(m.img||m.rec?.img)(m.by?K.image(m.rec):Foto.get(id)).then(d=>{const i=$('cimg');if(d&&i&&open===id){i.src=d;i.hidden=false}});
   c.onclick=e=>{const b=e.target.closest('button'),a=b?.dataset.a;if(!b)return;
@@ -420,8 +444,8 @@ function openCard(id,quiet){
     if(a==='find')point(s);
     if(a==='back')go(tab==='kreis'?'kreis':'sterne');
     if(a==='gift')gift(m);
-    if(a==='edit'){editing=id;shot=undefined;aud=new Set(CL?[]:K.shares(id));theme=m.theme;$('text').value=m.text;$('day').value=m.day;$('dayd').open=true;$('save').textContent='Änderung speichern';go('heute');choose(s);themeUI();audUI();photoUI();saveUI()}
-    if(a==='del'){const sh=CL?[]:K.shares(id);drop(id);go('sterne');say('Moment gelöscht.','Rückgängig',()=>{put(m);if(sh.length)K.share(m,sh);openCard(id)})}};
+    if(a==='edit')editMoment(id);
+    if(a==='del')delMoment(id)};
   layout();$('body').scrollTop=0;show(s,quiet?60:56);
 }
 let lastB=null;
@@ -447,10 +471,10 @@ function render(){
     ${dl||!window.claude?.use?'<button class="alt" id="pic" style="width:100%;margin-top:10px">Meinen Himmel als Bild speichern</button>':''}
     ${sample&&!demo&&all.length>2?'<h3>Rückblick</h3><p class="soft">Claude liest deine letzten Momente und schreibt dir daraus einen kurzen Brief.</p><div id="letter"></div><button class="alt" id="wr">Rückblick schreiben lassen</button>':''}`;
     const list=()=>{const f=find.toLowerCase(),r=all.filter(m=>(!ftheme||m.theme===ftheme)&&(!f||(m.text+' '+BYID.get(m.star).nm).toLowerCase().includes(f)));
-      $('ml').innerHTML=r.slice(0,300).map(m=>`<li><button data-id="${esc(m.id)}"><i class="dot" style="--c:${TH[m.theme].c}"></i><b>${esc(m.text)}</b><span>${esc(BYID.get(m.star).nm)}, ${dayText(m.day)}</span></button></li>`).join('')||'<li class="soft" style="padding:12px 0">Kein Moment passt dazu.</li>'};
+      $('ml').innerHTML=r.slice(0,300).map(m=>`<li><button data-id="${esc(m.id)}"><i class="dot" style="--c:${TH[m.theme].c}"></i><b>${esc(m.text)}</b><span>${esc(BYID.get(m.star).nm)}, ${dayText(m.day)}</span></button>${tools(m)}</li>`).join('')||'<li class="soft" style="padding:12px 0">Kein Moment passt dazu.</li>'};
     list();$('find').value=find;if(foc)$('find').focus();$('find').oninput=e=>{find=e.target.value;list()};
     $('flt').onclick=e=>{const b=e.target.closest('button');if(!b)return;ftheme=ftheme===b.dataset.k?'':b.dataset.k;for(const x of $('flt').children)x.setAttribute('aria-checked',x.dataset.k===ftheme);list()};
-    $('ml').onclick=e=>{const b=e.target.closest('button');if(b)openCard(b.dataset.id)};
+    $('ml').onclick=listClick;
     $('play').onclick=()=>playReel(items());
     if($('pic'))$('pic').onclick=()=>poster(all);
     if($('wr')){$('letter').textContent=letter;$('wr').onclick=()=>write(all)}
@@ -744,7 +768,7 @@ function circleTab(){
   if(el.contains(document.activeElement)&&/INPUT/.test(document.activeElement.tagName)&&l.some(c=>c.id===kc)===!!$('klist'))return;
   if(!l.length){el.innerHTML=`<h2>Ein Himmel für euch alle</h2><p>Teile einzelne Momente mit deiner Familie. Ihre Sterne leuchten dann auch bei dir, und deine bei ihnen.</p><p class="soft">Sternstunden nutzt dieselben Kreise wie Familio. Ohne dein Zutun bleibt jeder Moment nur bei dir.</p>${joinForm()}`;joinWire();return}
   if(!l.some(c=>c.id===kc))kc=l[0].id;const c=l.find(x=>x.id===kc),all=kreisItems(kc).sort((a,b)=>b.day.localeCompare(a.day)||b.at-a.at),who=K.people(c);skyset();dirty=true;
-  const li=m=>{const g=m.by?[m.id]:[K.rid(m.id,kc)],n=K.lights(g).length;return`<li><button data-id="${esc(m.id)}"><i class="dot" style="--c:${TH[m.theme].c}"></i><b>${esc(m.text)}</b><span>${esc(m.by||'Du')}, ${esc(BYID.get(m.star).nm)}, ${dayText(m.day)}${n?`<br>${n===1?'Eine Person leuchtet':n+' Personen leuchten'} mit`:''}</span></button></li>`};
+  const li=m=>{const g=m.by?[m.id]:[K.rid(m.id,kc)],n=K.lights(g).length;return`<li><button data-id="${esc(m.id)}"><i class="dot" style="--c:${TH[m.theme].c}"></i><b>${esc(m.text)}</b><span>${esc(m.by||'Du')}, ${esc(BYID.get(m.star).nm)}, ${dayText(m.day)}${n?`<br>${n===1?'Eine Person leuchtet':n+' Personen leuchten'} mit`:''}</span></button>${tools(m)}</li>`};
   el.innerHTML=(l.length>1?`<div class="chips" id="kcs" role="group" aria-label="Kreis wählen" style="margin-top:0">${l.map(x=>`<button role="checkbox" aria-checked="${x.id===kc}" data-g="${esc(x.id)}" style="--c:#ffb89a">${esc(x.name)}</button>`).join('')}</div>`:'')+
   `<h2>${esc(c.name)}</h2>${who.length?`<p class="soft">Im Kreis: ${esc(who.join(', '))}</p>`:''}
   ${c.lost?'<p>Dieses Gerät gehört nicht mehr zu diesem Kreis. Mit einem neuen Code kannst du wieder beitreten.</p>':''}${K.err?`<p class="soft" style="color:#ffd3c0">${esc(K.err)}</p>`:''}
@@ -754,7 +778,7 @@ function circleTab(){
   <details id="kmore"><summary>Weiteren Kreis oder Namen ändern</summary>${joinForm(true)}<button class="alt wide" id="kren" style="margin-top:6px">Nur meinen Namen ändern</button><button class="alt wide" id="kleave" style="margin-top:10px">Kreis „${esc(c.name)}“ verlassen</button></details>`;
   joinWire();leaving=false;
   if($('kcs'))$('kcs').onclick=e=>{const b=e.target.closest('button');if(b){kc=b.dataset.g;circleTab();kreisView()}};
-  $('klist').onclick=e=>{const b=e.target.closest('button');if(b)openCard(b.dataset.id)};
+  $('klist').onclick=listClick;
   if($('kplay'))$('kplay').onclick=()=>playReel(kreisItems(kc));
   if($('kinv'))$('kinv').onclick=()=>shareText(invitation(c));
   $('kren').onclick=()=>{const n=$('kn').value.trim();if(n)K.rename(n).then(()=>say('Du heißt jetzt „'+n+'“.')).catch(e=>say(K.german(e)))};

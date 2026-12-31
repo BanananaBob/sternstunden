@@ -9,7 +9,7 @@ Momente mit demselben Thema wachsen zu eigenen Sternbildern zusammen, und mit de
 ## Was sie kann
 
 - Echter Himmel für deinen genauen Ort: Adresse, Ortsname, Koordinaten oder GPS
-- Momente mit Foto, einem Stern gewidmet; Rückschau von Stern zu Stern mit Klang; Jahresübersicht
+- Momente mit Foto, einem Stern gewidmet, jederzeit änderbar und löschbar; Rückschau von Stern zu Stern mit Klang; Jahresübersicht
 - **Kreise** aus Familio und der Einkaufsliste: einzelne Momente teilen, mitleuchten, gemeinsame Rückschau
 - **Himmelsweiser:** Handy in den Himmel halten, die Karte folgt; ein Pfeil führt zu deinem Stern
 - Wolkenvorhersage für die Nacht, Planeten, Sternschnuppen, Finsternisse, Rotlicht

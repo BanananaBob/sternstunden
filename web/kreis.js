@@ -82,6 +82,8 @@ function share(m,ids){
     else if(old)tomb(old)}
   cb();sync();
 }
+/* Gelöschtes Teilen zurücknehmen */
+function restore(rs){for(const r of rs){if(r.img)st.imgs.push([r.id,'k'+r.id+r.img]);queue({...r,upd:Date.now()})}cb();sync()}
 const shares=id=>st.circles.filter(c=>{const r=st.recs[rid(id,c.id)];return r&&mine(r)}).map(c=>c.id);
 function licht(id,on){const r=st.recs[id];if(!r)return;const old=Object.values(st.recs).find(x=>x.k==='licht'&&x.to===id&&mine(x));
   if(on&&!old)queue({id:'l_'+id+'_'+st.s.uid.slice(0,8),k:'licht',g:r.g,upd:Date.now(),by:st.s.uid,n:st.name,to:id});else if(!on&&old)tomb(old);cb();sync()}
@@ -123,7 +125,7 @@ async function image(r){
   const d=await rpc('st_image_get',{p_family:r.g,p_id:r.id}).catch(()=>null);if(d&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d)){window.Foto.put('k'+r.id+r.img,d);return d}return null;
 }
 const seen=()=>{if(Object.keys(st.fresh).length){st.fresh={};keep()}};
-return{st,get err(){return err},get busy(){return!!run},get active(){return st.circles.some(c=>!c.lost)},on:f=>{cb=f},german,parse,pretty,join,create,rename,leave,share,shares,licht,lights,moments,people,sync,image,seen,rid};
+return{st,get err(){return err},get busy(){return!!run},get active(){return st.circles.some(c=>!c.lost)},on:f=>{cb=f},german,parse,pretty,join,create,rename,leave,share,restore,shares,licht,lights,moments,people,sync,image,seen,rid};
 })();
 /* Fotos liegen verkleinert in der Datenbank des Browsers, nicht im kleinen localStorage */
 window.Foto=(()=>{
