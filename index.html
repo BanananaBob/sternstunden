@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Sternstunden</title>
+<meta name="claude:search" content="A German-language gratitude journal set in a live planetarium. You write down one good moment, and it is dedicated to a real star above your location; moments with the same theme join into your own constellations. It can replay your moments star by star with sound, and tells you where to find each star outside tonight. Dark petrol night sky with hills, Milky Way, planets and moon. Also: star map, Sternenhimmel, Dankbarkeitstagebuch.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Halte jeden Tag einen schönen Moment fest. Er bekommt einen echten Stern, der heute Abend über dir steht.">
+<meta name="theme-color" content="#04141b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sternstunden">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+@font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:Newsreader;src:url(fonts/newsreader.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:Newsreader;src:url(fonts/newsreader-kursiv.woff2) format("woff2");font-weight:200 800;font-style:italic;font-display:swap}
+:root{--oben:env(safe-area-inset-top,0px);--unten:env(safe-area-inset-bottom,0px);color-scheme:dark;--night:#04141b;--panel:#0c2c36;--field:#143f4b;--line:#27596499;--ink:#edf4ef;--soft:#a9c4c4;--acc:#ffb89a;--onacc:#2b130a;
+--serif:Newsreader,Georgia,"Times New Roman",serif;--sans:Figtree,"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--night);color:var(--ink);font:16px/1.5 var(--sans);overflow:hidden}
+canvas{position:fixed;top:0;left:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-4px}
+canvas.drag{cursor:grabbing}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h1{font:500 30px/1.05 var(--serif);margin:0}
+h2{font:500 25px/1.15 var(--serif);margin:0 0 10px}
+h3{font:600 15px/1.3 var(--sans);margin:22px 0 8px}
+p{margin:0 0 12px}
+[hidden]{display:none!important}
+.soft{color:var(--soft);font-size:14.5px}
+.go{background:var(--acc);color:var(--onacc);font-weight:700;border-radius:12px;min-height:48px;padding:0 20px;width:100%}
+.go:disabled{opacity:.45;cursor:default}
+.alt{background:var(--field);border-radius:12px;min-height:44px;padding:0 16px;font-weight:600}
+.link{min-height:44px;padding:0 4px;font-weight:600;color:var(--acc);text-align:start}
+textarea,input[type=text],input[type=search],input[type=date],input[type=time]{width:100%;background:var(--field);border:1px solid transparent;border-radius:12px;padding:11px 14px;min-height:46px}
+textarea{font:400 19px/1.4 var(--serif);resize:none;display:block}
+textarea::placeholder,input::placeholder{color:#8fb0b1;opacity:1}
+label{display:block;font-size:14.5px;font-weight:600;margin:14px 0 6px}
+#askrow{display:flex;justify-content:space-between;align-items:center;gap:4px 12px;flex-wrap:wrap;margin-bottom:6px}#askrow h2{margin:0;font-size:clamp(23px,6.3vw,25px)}@media(min-width:760px){#askrow h2{font-size:23px}}
+#hint{font:italic 400 18px/1.35 var(--serif);color:#ffd3c0;margin:0 0 10px}
+#write{position:relative}#mic,#cam{position:absolute;right:6px;bottom:6px;width:44px;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--soft)}
+#mic[aria-pressed=true]{background:var(--acc);color:var(--onacc)}#write.mic textarea{padding-right:56px}
+.wide{width:100%}
+#shot{position:relative;margin-top:10px;width:max-content;max-width:100%}#shotimg{display:block;max-height:120px;max-width:100%;border-radius:12px}#shot button{margin-top:4px}
+#cimg{display:block;width:100%;max-height:30vh;object-fit:cover;border-radius:14px;margin:0 0 14px}
+#who p,#soc h3{margin:0}#who .chips,#soc .chips{margin:8px 0 14px}#soc h3{font-size:14.5px}
+.glow{font:italic 400 18px/1.35 var(--serif);color:#ffd3c0;margin:10px 0 0}
+#year text{font:600 10.5px Figtree,sans-serif;fill:#a9c4c4}
+#wx b{color:#ffd3c0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+/* panel, phone first */
+#top{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:calc(14px + var(--oben)) 16px 0;pointer-events:none}
+#top>*{pointer-events:auto}
+#when{font-size:14.5px;color:var(--ink);min-height:34px;text-align:start;font-weight:500;text-shadow:0 1px 6px #04141b}
+#bright{background:#0c2c36e0;border-radius:22px;min-height:44px;padding:0 17px;font-weight:600;white-space:nowrap}
+#panel{position:fixed;z-index:2;left:0;right:0;bottom:0;display:flex;flex-direction:column-reverse;background:var(--panel);border-radius:20px 20px 0 0;max-height:60%}
+#tabs{display:grid;grid-template-columns:repeat(5,1fr);padding:4px 6px calc(6px + var(--unten));border-top:1px solid var(--line)}
+#tabs button{min-height:48px;font-weight:600;font-size:14.5px;color:var(--soft);border-radius:10px}
+#tabs [aria-selected=true]{color:var(--ink);box-shadow:inset 0 -3px var(--acc);border-radius:0}
+.ohnekreis #tabs{grid-template-columns:repeat(4,1fr)}.ohnekreis #t-kreis{display:none}
+#t-kreis.new::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:5px;vertical-align:2px}
+#body{overflow-y:auto;padding:16px 16px 14px;overscroll-behavior:contain}
+#panel.min #body{display:none}
+#fold{position:absolute;top:-52px;right:12px;width:44px;height:44px;border-radius:22px;background:#0c2c36e0;display:grid;place-items:center}
+#fold svg{transition:transform .2s}#panel.min #fold svg{transform:rotate(180deg)}
+#zoom{position:fixed;z-index:1;right:14px;bottom:18px;display:none;flex-direction:column;border-radius:22px;background:#0c2c36e0}
+#zoom button{width:44px;height:44px;font-size:22px;font-weight:500}
+.chips{display:flex;row-gap:8px;margin:12px 0;overflow-x:auto;scrollbar-width:none;padding:2px}
+.chips button{flex:none;min-height:44px;padding:0 15px;border-radius:22px;background:var(--field);font-weight:600;font-size:15px;display:flex;align-items:center;margin-right:8px}
+.chips i{margin-right:8px}
+.chips i,.dot{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none;display:inline-block}
+.chips [aria-checked=true]{background:var(--c);color:#0b1e24}.chips [aria-checked=true] i{background:#0b1e24}
+#pick{display:flex;gap:12px;align-items:center;margin:0 0 12px}
+#pick div{flex:1}
+#pick b{font:italic 500 21px/1.2 var(--serif);display:block}
+#pick span{font-size:14.5px;color:var(--soft)}
+summary{min-height:44px;display:flex;align-items:center;font-weight:600;font-size:14.5px;color:var(--soft);cursor:pointer;list-style:none}summary::before{content:'+';font-size:20px;margin-right:8px}[open]>summary::before{content:'−'}summary::-webkit-details-marker{display:none}
+.list{list-style:none;margin:0;padding:0}
+.list li{border-top:1px solid var(--line)}
+.list li:has(.ic){display:flex;align-items:center}.list button.ic{flex:none;display:grid;grid-template-columns:auto;place-content:center;width:44px;padding:0;color:var(--soft)}
+.list button{width:100%;text-align:start;padding:12px 0;display:grid;grid-template-columns:18px 1fr;gap:2px 8px;align-items:baseline;min-height:44px}
+.list button b{font:400 18px/1.35 var(--serif);overflow-wrap:anywhere}
+.list button span{grid-column:2;font-size:14.5px;color:var(--soft)}
+blockquote{margin:0 0 16px;font:400 26px/1.3 var(--serif);overflow-wrap:anywhere}
+#card .name{font:italic 500 21px/1.2 var(--serif)}
+.sw{display:flex;justify-content:space-between;align-items:center;min-height:46px;gap:12px;margin:0;font-weight:500;font-size:16px;cursor:pointer}
+.sw input{appearance:none;width:46px;height:27px;border-radius:14px;background:var(--field);position:relative;flex:none;margin:0;cursor:pointer}
+.sw input::after{content:"";position:absolute;top:4px;left:4px;width:19px;height:19px;border-radius:50%;background:var(--soft);transition:transform .15s}
+.sw input:checked{background:var(--acc)}.sw input:checked::after{transform:translateX(19px);background:var(--onacc)}
+input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:0;background:none}
+#clock{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;font-weight:600}
+#say{width:max-content;position:fixed;z-index:5;left:50%;top:calc(84px + var(--oben));transform:translateX(-50%);background:var(--ink);color:#0b1e24;border-radius:14px;padding:11px 18px;max-width:min(430px,calc(100vw - 32px));font-weight:500;display:flex;gap:14px;align-items:center}
+#say button{flex:none;font-weight:700;text-decoration:underline;min-height:32px}
+#demo{background:var(--acc);color:var(--onacc);border-radius:12px;padding:8px 14px;margin-bottom:14px;font-weight:500;font-size:15px}
+#demo button{font-weight:700;text-decoration:underline;min-height:36px}
+#letter{white-space:pre-wrap;font:400 19px/1.5 var(--serif);margin:6px 0 12px;overflow-wrap:anywhere}
+#film{position:fixed;z-index:4;left:0;right:0;bottom:0;padding:0 20px calc(18px + var(--unten));text-align:center;pointer-events:none;min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+#ftext:empty{display:none}#ftext{font:400 clamp(24px,3.4vw,38px)/1.2 var(--serif);max-width:24em;margin:0 0 6px;text-wrap:balance;text-shadow:0 2px 14px #020c0f;overflow-wrap:anywhere}
+#fstar{color:var(--soft);margin:0 0 10px;font-size:16px}
+#endfilm{pointer-events:auto;min-height:44px;padding:0 18px;border-radius:22px;background:#0c2c36e0;font-weight:600}
+.film #panel,.film #zoom,.film #say{display:none}
+html.red::after{content:"";position:fixed;top:0;left:0;right:0;bottom:0;z-index:99;background:#e01800;mix-blend-mode:multiply;pointer-events:none}
+@media(min-width:760px){
+#panel{top:0;right:auto;width:372px;max-height:none;border-radius:0;flex-direction:column}
+#top{position:static;padding:24px 24px 10px}
+#when{text-shadow:none;color:var(--soft)}
+#bright{background:var(--field)}
+#tabs{padding:0 16px;border-top:0;border-bottom:1px solid var(--line)}
+#body{padding:22px 24px;flex:1}
+#fold{display:none}#zoom{display:flex}
+.chips{flex-wrap:wrap;overflow:visible}
+#say{left:calc(372px + (100vw - 372px)/2);top:24px;max-width:min(430px,calc(100vw - 420px))}
+}
+@media(max-height:640px) and (max-width:759px){#panel{max-height:68%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="sky" tabindex="0" role="img" aria-label="Sternenhimmel über deinem Ort. Mit Pfeiltasten drehen, mit Plus und Minus zoomen."></canvas>
+<aside id="panel">
+  <header id="top"><div><h1>Sternstunden</h1><button id="when"></button></div><button id="bright">Lichtblick</button></header>
+  <nav id="tabs" role="tablist" aria-label="Bereiche">
+    <button role="tab" id="t-heute" data-tab="heute">Heute</button><button role="tab" id="t-sterne" data-tab="sterne">Sterne</button><button role="tab" id="t-kreis" data-tab="kreis">Kreis</button><button role="tab" id="t-raus" data-tab="raus">Draußen</button><button role="tab" id="t-himmel" data-tab="himmel">Himmel</button>
+  </nav>
+  <div id="body">
+    <div id="demo" hidden>Beispielhimmel: So kann es nach ein paar Wochen aussehen. Nichts davon wird gespeichert. <button id="undemo">Zu meinem Himmel</button></div>
+    <section id="s-heute">
+      <div id="askrow"><h2 id="ask">Was war heute schön?</h2><button class="link" id="nudge">Denkanstoß</button></div>
+      <p id="hint" hidden aria-live="polite"></p>
+      <p class="soft" id="ago" hidden></p>
+      <div id="write"><textarea id="text" rows="2" maxlength="600" aria-labelledby="ask" placeholder="Ein Satz reicht."></textarea><button id="mic" hidden aria-label="Moment einsprechen" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="7" y="2" width="6" height="10" rx="3"/><path d="M4 9.5a6 6 0 0 0 12 0M10 15.5V18"/></svg></button><button id="cam" aria-label="Foto hinzufügen"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7h3.6l1.5-2.4h5.8L15.4 7H19v11H3z"/><circle cx="11" cy="12" r="3.4"/></svg></button><input type="file" id="camf" accept="image/*" hidden></div>
+      <div id="shot" hidden><img id="shotimg" alt="Ausgewähltes Foto"><button class="link" id="shotx">Foto entfernen</button></div>
+      <div class="chips" id="themes" role="radiogroup" aria-label="Thema"></div>
+      <div id="pick"><div><b id="pname"></b><span id="pinfo"></span></div><button class="alt" id="other">Anderer</button></div>
+      <div id="who" hidden><p class="soft">Wer darf es sehen?</p><div class="chips" id="whoc" role="group" aria-label="Sichtbar für"></div></div>
+      <button class="go" id="save">Diesem Stern widmen</button>
+      <div class="row" id="editrow" hidden style="margin-top:10px"><button class="alt" id="ecancel" style="flex:1">Abbrechen</button><button class="alt" id="edel" style="flex:1">Löschen</button></div>
+      <details id="dayd"><summary>Für einen anderen Tag</summary><input type="date" id="day" aria-label="Tag des Moments"></details>
+      <div id="intro" class="soft"><p>Jeder Moment gehört ab jetzt zu einem echten Stern, der heute Abend über dir steht. Momente mit demselben Thema wachsen zu deinen eigenen Sternbildern zusammen.</p><button class="link" id="showdemo">Beispielhimmel ansehen</button><p style="margin:0">Gezeigt wird der Himmel über: <span id="placen"></span>. <button class="link" id="setplace">Ort ändern</button></p></div>
+    </section>
+    <section id="s-sterne" hidden></section>
+    <section id="s-kreis" hidden></section>
+    <section id="s-raus" hidden></section>
+    <section id="s-himmel" hidden>
+      <h2>Himmel einstellen</h2>
+      <div id="clock"><span id="cdate"></span><span id="ctime"></span></div>
+      <input type="range" id="slide" min="0" max="1435" step="5" aria-label="Uhrzeit, von Mittag bis Mittag">
+      <div class="row"><button class="alt" id="now">Jetzt</button><button class="alt" id="lapse">Zeitraffer</button></div>
+      <label for="date">Anderer Tag, zum Beispiel dein Geburtstag</label><input type="date" id="date" min="1900-01-01" max="2100-12-31">
+      <h3 id="orth">Dein Ort</h3>
+      <p style="margin:0 0 10px"><b id="placeb"></b> <span class="soft" id="coord" style="white-space:nowrap"></span></p>
+      <button class="alt wide" id="gps">Meinen Standort verwenden (GPS)</button>
+      <label for="ort">Adresse, Ort oder Koordinaten</label><input type="search" id="ort" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Straße 1, Ort">
+      <ul class="list" id="ortl"></ul>
+      <h3>Anzeigen</h3>
+      <label class="sw">Sternbilder<input type="checkbox" id="o-lines"></label>
+      <label class="sw">Namen<input type="checkbox" id="o-names"></label>
+      <label class="sw">Meine eigenen Sternbilder<input type="checkbox" id="o-mine"></label>
+      <label class="sw" id="swg">Sterne aus meinen Kreisen<input type="checkbox" id="o-guests"></label>
+      <label class="sw">Klang<input type="checkbox" id="o-sound"></label>
+      <label class="sw">Rotlicht für draußen<input type="checkbox" id="o-red"></label>
+      <div id="remind"><h3>Abends erinnern</h3><div class="row"><input type="time" id="rt" aria-label="Uhrzeit der Erinnerung" style="width:auto;flex:1"><button class="alt" id="rb"></button></div><p class="soft" id="rn" style="margin-top:8px"></p></div>
+      <div id="upd" hidden><h3>Neue Version</h3><p class="soft">Für Sternstunden gibt es ein Update. Deine Momente bleiben erhalten.</p><button class="alt" id="updb">Update laden</button></div>
+      <div id="inst" hidden><h3>Als App</h3><p class="soft">Sternstunden bekommt ein eigenes Fenster und ein eigenes Symbol auf diesem Computer.</p><button class="alt" id="instb">Auf diesem Computer installieren</button></div>
+      <h3>Deine Daten</h3>
+      <p class="soft" id="sync"></p>
+      <div class="row"><button class="alt" id="exp">Sicherung speichern</button><button class="alt" id="imp">Sicherung laden</button><input type="file" id="impf" accept=".json,application/json" hidden></div>
+      <p class="soft" style="margin-top:18px">Sterndaten: d3-celestial (Olaf Frohn). Planeten und Mond: Astronomy Engine (Don Cross). Entfernungen sind gerundete Richtwerte. Ortsliste: GeoNames.</p>
+      <p class="soft" id="priv">Dein Ort wird nie mit deinen Kreisen geteilt. Bei der Adresssuche geht dein Suchtext an Photon (OpenStreetMap), für die Wolkenvorhersage ein auf etwa 10 Kilometer gerundeter Ort an Open-Meteo.</p>
+    </section>
+    <section id="card" hidden></section>
+  </div>
+  <button id="fold" aria-label="Bereich ein- oder ausklappen"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6 6 6-6"/></svg></button>
+</aside>
+<div id="zoom"><button id="zin" aria-label="Näher heran">+</button><button id="zout" aria-label="Weiter weg">−</button></div>
+<div id="film" hidden><p id="ftext"></p><p id="fstar"></p><button id="endfilm">Beenden</button></div>
+<div id="say" role="status" hidden><span></span><button hidden></button></div>
+<script src="astronomy.js"></script>
+<script src="himmel.js"></script>
+<script src="magnet.js"></script>
+<script src="weiser.js"></script>
+<script src="kreis.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
